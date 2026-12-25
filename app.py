@@ -1,0 +1,83 @@
+import os
+import time
+
+from flask import Flask, jsonify, request
+import psycopg
+from psycopg.rows import dict_row
+
+app = Flask(__name__)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_RETRY_ATTEMPTS = 10
+DATABASE_RETRY_DELAY_SECONDS = 2
+
+
+def connect_to_database():
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL must be set")
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+
+
+def initialize_database():
+    for attempt in range(1, DATABASE_RETRY_ATTEMPTS + 1):
+        try:
+            with connect_to_database() as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS notes (
+                        id BIGSERIAL PRIMARY KEY,
+                        content TEXT NOT NULL
+                    )
+                    """
+                )
+            return
+        except psycopg.OperationalError:
+            if attempt == DATABASE_RETRY_ATTEMPTS:
+                raise
+            app.logger.warning(
+                "Database is not ready (attempt %s/%s); retrying in %s seconds",
+                attempt,
+                DATABASE_RETRY_ATTEMPTS,
+                DATABASE_RETRY_DELAY_SECONDS,
+            )
+            time.sleep(DATABASE_RETRY_DELAY_SECONDS)
+
+
+initialize_database()
+
+
+@app.get("/")
+def home():
+    return jsonify(message="Welcome to devdeploy")
+
+
+@app.get("/notes")
+def get_notes():
+    with connect_to_database() as connection:
+        notes = connection.execute(
+            "SELECT id, content FROM notes ORDER BY id"
+        ).fetchall()
+    return jsonify(notes)
+
+
+@app.post("/notes")
+def create_note():
+    body = request.get_json(silent=True)
+    content = body.get("content") if isinstance(body, dict) else None
+    if not isinstance(content, str) or not content.strip():
+        return jsonify(error="A non-empty 'content' string is required"), 400
+
+    with connect_to_database() as connection:
+        note = connection.execute(
+            "INSERT INTO notes (content) VALUES (%s) RETURNING id, content",
+            (content.strip(),),
+        ).fetchone()
+    return jsonify(note), 201
+
+
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
