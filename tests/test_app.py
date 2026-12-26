@@ -35,7 +35,7 @@ def test_create_note_returns_created_note(client, monkeypatch):
 def test_create_note_rejects_empty_content(client):
     response = client.post("/notes", json={"content": "   "})
 
-    assert response.status_code == 418
+    assert response.status_code == 400
     assert response.get_json() == {
         "error": "A non-empty 'content' string is required"
     }
