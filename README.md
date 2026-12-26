@@ -1,5 +1,7 @@
 # devdeploy
 
+[![CI](https://github.com/rohannavgire217/devdeploy/actions/workflows/ci.yml/badge.svg)](https://github.com/rohannavgire217/devdeploy/actions/workflows/ci.yml)
+
 A tiny Flask notes app backed by PostgreSQL. Run the app and database together with Docker Compose; PostgreSQL stores notes in a named volume so they remain available after containers stop.
 
 ## Routes
@@ -10,6 +12,20 @@ A tiny Flask notes app backed by PostgreSQL. Run the app and database together w
 | `GET` | `/notes` | A JSON list of notes, each with an `id` and `content` |
 | `POST` | `/notes` | Creates a note from `{"content":"..."}` and returns it with status `201` |
 | `GET` | `/health` | `{"status":"ok"}` |
+
+`POST /notes` requires a non-empty string in `content`; invalid or missing content returns `400` with a JSON error.
+
+## Checks
+
+Run the test suite and linter from this directory after installing the development dependencies:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest
+ruff check .
+```
+
+GitHub Actions runs these checks and builds the Docker image on every push and pull request.
 
 ## Run with Docker Compose
 
