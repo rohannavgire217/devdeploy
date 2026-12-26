@@ -2,8 +2,6 @@ import os
 import time
 
 from flask import Flask, jsonify, request
-import psycopg
-from psycopg.rows import dict_row
 
 app = Flask(__name__)
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -14,10 +12,15 @@ DATABASE_RETRY_DELAY_SECONDS = 2
 def connect_to_database():
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL must be set")
+    import psycopg
+    from psycopg.rows import dict_row
+
     return psycopg.connect(DATABASE_URL, row_factory=dict_row)
 
 
 def initialize_database():
+    import psycopg
+
     for attempt in range(1, DATABASE_RETRY_ATTEMPTS + 1):
         try:
             with connect_to_database() as connection:
@@ -40,9 +43,6 @@ def initialize_database():
                 DATABASE_RETRY_DELAY_SECONDS,
             )
             time.sleep(DATABASE_RETRY_DELAY_SECONDS)
-
-
-initialize_database()
 
 
 @app.get("/")
@@ -80,4 +80,5 @@ def health():
 
 
 if __name__ == "__main__":
+    initialize_database()
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
