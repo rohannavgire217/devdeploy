@@ -28,7 +28,7 @@ jobs:
         run: ruff check .
 
       - name: Test
-        run: pytest
+        run: python -m pytest
 
       - name: Build Docker image
         run: docker build -t devdeploy:ci .

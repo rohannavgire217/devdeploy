@@ -21,7 +21,7 @@ Run the test suite and linter from this directory after installing the developme
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-pytest
+python -m pytest
 ruff check .
 ```
 
