@@ -1,7 +1,7 @@
 import os
 import time
 
-from flask import Flask, jsonify, request
+from flask import Flask, g, jsonify, request
 
 app = Flask(__name__)
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -45,6 +45,24 @@ def initialize_database():
             time.sleep(DATABASE_RETRY_DELAY_SECONDS)
 
 
+@app.before_request
+def start_request_timer():
+    g.request_started_at = time.perf_counter()
+
+
+@app.after_request
+def log_request(response):
+    duration_ms = (time.perf_counter() - g.request_started_at) * 1000
+    app.logger.info(
+        "request method=%s path=%s status=%s duration_ms=%.2f",
+        request.method,
+        request.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
+
+
 @app.get("/")
 def home():
     return jsonify(message="Welcome to devdeploy")
@@ -76,6 +94,22 @@ def create_note():
 
 @app.get("/health")
 def health():
+    try:
+        import psycopg
+    except ImportError as error:
+        app.logger.warning(
+            "Database health check failed (%s)", type(error).__name__
+        )
+        return jsonify(status="error", database="unavailable"), 503
+
+    try:
+        with connect_to_database() as connection:
+            connection.execute("SELECT 1")
+    except (RuntimeError, psycopg.Error) as error:
+        app.logger.warning(
+            "Database health check failed (%s)", type(error).__name__
+        )
+        return jsonify(status="error", database="unavailable"), 503
     return jsonify(status="ok")
 
 
